@@ -1,0 +1,11 @@
+[package]
+name = "basil/island-generation"
+version = "0.1.0"
+registry = "https://github.com/UpliftGames/wally-index"
+realm = "shared"
+
+[dependencies]
+vide = "centau/vide@0.4.0"
+charm = "littensy/charm@0.10.0"
+charmSync = "littensy/charm-sync@0.3.0"
+vide-charm = "yuzkkj/vide-charm@0.4.2"
