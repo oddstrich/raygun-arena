@@ -5,6 +5,6 @@ end
 local Loader = require(game.ReplicatedStorage.Shared.Loader)
 local Controllers = script.Parent.Controllers
 
-Loader.Start({
-
-})
+Loader.Start {
+	Controllers.AtomSyncController,
+}
