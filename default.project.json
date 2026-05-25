@@ -2,7 +2,6 @@
   "name": "roblox-game",
   "tree": {
     "$className": "DataModel",
-
     "ReplicatedStorage": {
       "Shared": {
         "$path": "src/shared"
@@ -11,13 +10,16 @@
         "$path": "Packages"
       }
     },
-
+    "ReplicatedFirst": {
+      "First": {
+        "$path": "src/first"
+      }
+    },
     "ServerScriptService": {
       "Server": {
         "$path": "src/server"
       }
     },
-
     "StarterPlayer": {
       "StarterPlayerScripts": {
         "Client": {
