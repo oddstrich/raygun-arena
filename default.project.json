@@ -11,20 +11,13 @@
       }
     },
     "ReplicatedFirst": {
-      "First": {
-        "$path": "src/first"
+      "Client": {
+        "$path": "src/client"
       }
     },
     "ServerScriptService": {
       "Server": {
         "$path": "src/server"
-      }
-    },
-    "StarterPlayer": {
-      "StarterPlayerScripts": {
-        "Client": {
-          "$path": "src/client"
-        }
       }
     }
   }
