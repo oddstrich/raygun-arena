@@ -1,59 +1,74 @@
+local Players = game:GetService("Players")
+
 local Atoms = require(game.ReplicatedStorage.Shared.Atoms)
+local Charm = require(game.ReplicatedStorage.Packages.charm)
 local CharmSync = require(game.ReplicatedStorage.Packages.charmSync)
 local Packets = require(game.ReplicatedStorage.Shared.Packets)
 
+local server = CharmSync.server
+
 local AtomsSyncService = {}
 
-local syncer = CharmSync.server({ atoms = Atoms })
+-- Packet serializes tables key-by-key, so Charm doesn't need to work around
+-- RemoteEvent's sparse-array limitations.
+CharmSync.config.fixArrays = false
 
--- Atoms that are private to the player
--- This is used to remove data for other players for private player atoms
-local PRIVATE_PLAYER_ATOMS = {}
+-- Every shared atom, plus a computed view of the player's own entry in each
+-- player atom. Only the player's entry is ever sent to them.
+--
+-- Built once per player: charm-sync identifies a subscription by key *and*
+-- signal, so re-requesting must hand back the same computeds.
+local playerSignals: { [Player]: { [string]: () -> any } } = {}
 
--- Filter data for a specific player
-local function filterForPlayer(player: Player, playerValues)
-	if type(playerValues) ~= "table" then
-		return playerValues
+local function signalsForPlayer(player: Player): { [string]: () -> any }
+	local signals = playerSignals[player]
+	if signals then
+		return signals
 	end
 
-	local filteredValues = {}
-	for iteratedPlayer, value in playerValues do
-		if iteratedPlayer == player then
-			filteredValues[iteratedPlayer] = value
-		end
+	signals = table.clone(Atoms.Shared)
+
+	for name, playerAtom in Atoms.Player do
+		signals[Atoms.playerKey(name, player)] = Charm.computed(function()
+			return playerAtom()[player]
+		end)
 	end
 
-	return filteredValues
+	playerSignals[player] = signals
+	return signals
 end
 
--- Remove data for other players for private player atoms
-local function sanitizePayloadForPlayer(player: Player, payload)
-	local sanitizedPayload = table.clone(payload)
-	local sanitizedData = table.clone(payload.data)
-
-	for key, value in sanitizedData do
-		if PRIVATE_PLAYER_ATOMS[key] then
-			sanitizedData[key] = filterForPlayer(player, value)
+-- Drop a player's entry from every player atom once they leave
+local function clearPlayer(player: Player)
+	Charm.batch(function()
+		for _, playerAtom in Atoms.Player do
+			playerAtom(function(map)
+				if map[player] == nil then
+					return map
+				end
+				local copy = table.clone(map)
+				copy[player] = nil
+				return copy
+			end)
 		end
-	end
-
-	sanitizedPayload.data = sanitizedData
-
-	return sanitizedPayload
+	end)
 end
 
 function AtomsSyncService.Start()
-	-- Send state updates to clients when a synced atom changes
-	syncer:connect(function(player, ...)
-		local payloads = { ... }
-		for _, payload in payloads do
-			Packets.SyncAtoms:FireClient(player, sanitizePayloadForPlayer(player, payload))
-		end
+	-- Clients ask for state once they're ready. The next sync sends them a
+	-- full snapshot, then only deltas.
+	Packets.RequestAtoms.OnServerEvent:Connect(function(player)
+		server.addSignalsToClient(player, signalsForPlayer(player))
 	end)
 
-	-- Send initial state to clients when they request it
-	Packets.RequestAtoms.OnServerEvent:Connect(function(player)
-		syncer:hydrate(player)
+	Players.PlayerRemoving:Connect(function(player)
+		server.removeClient(player)
+		playerSignals[player] = nil
+		clearPlayer(player)
+	end)
+
+	server.connect(function(player, payloads)
+		Packets.SyncAtoms:FireClient(player, payloads)
 	end)
 end
 
