@@ -1,20 +1,26 @@
 local TycoonKitService = {}
 
 local CS = game:GetService("CollectionService")
-local ServerStorage = game.ServerStorage
-local tycoonKit: Model
+local ServerStorage = game:GetService("ServerStorage")
+local Workspace = game:GetService("Workspace")
 
 TycoonKitService.Init = function()
-    tycoonKit = game.Workspace.TycoonKit
+    local tycoonKit = Workspace:FindFirstChild("TycoonKit")
+    if not tycoonKit or not tycoonKit:IsA("Model") then
+        return
+    end
+
     tycoonKit.Parent = ServerStorage
 
-    local plots = CS:CreateCollection(".Plot")
-    plots:ForEach(function(PlotInstance:Instance)
-        local plot = PlotInstance :: Model
+    for _, PlotInstance in CS:GetTagged(".Plot") do
+        if not PlotInstance:IsA("Model") then
+            continue
+        end
+
         local tycoonClone = tycoonKit:Clone()
-        tycoonClone:PivotTo(plot:GetPivot())
-        tycoonClone.Parent = plot
-    end)
+        tycoonClone:PivotTo(PlotInstance:GetPivot())
+        tycoonClone.Parent = PlotInstance
+    end
 end
 
 return TycoonKitService
