@@ -1,9 +1,10 @@
-After cloning or adding packages:
+After cloning, and after adding or changing a Wally package:
 ```
-wally install
-rojo sourcemap default.project.json --output sourcemap.json
-wally-package-types --sourcemap sourcemap.json Packages/
+./setup.sh
 ```
+
+That installs the toolchain pinned in `rokit.toml`, installs the Wally
+packages, and regenerates `sourcemap.json` and the package type exports.
 
 ## State sync
 
