@@ -1,18 +1,10 @@
-After cloning or adding packages:
+After cloning, and after adding or changing a Wally package:
 ```
-rokit install
-wally install
-rojo sourcemap default.project.json --output sourcemap.json && \
-  wally-package-types --sourcemap sourcemap.json Packages/
+./setup.sh
 ```
 
-`rokit install` fetches the toolchain pinned in `rokit.toml`. Without it the
-`rojo`/`wally` shims point at versions that aren't on disk and fail with
-`No such file or directory (os error 2)`.
-
-The last two commands are chained with `&&` on purpose: `wally-package-types`
-exits 0 even when it can't read the sourcemap, so an unchained `rojo` failure
-would pass silently and leave the package type exports stale.
+That installs the toolchain pinned in `rokit.toml`, installs the Wally
+packages, and regenerates `sourcemap.json` and the package type exports.
 
 ## State sync
 
