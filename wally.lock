@@ -3,11 +3,6 @@
 registry = "test"
 
 [[package]]
-name = "basil/island-generation"
-version = "0.1.0"
-dependencies = [["charm", "littensy/charm@0.11.0"], ["charmSync", "littensy/charm-sync@0.4.0"], ["sift", "csqrl/sift@0.0.11"], ["signal", "sleitnick/signal@2.0.3"], ["vide", "centau/vide@0.4.1"], ["videCharm", "littensy/vide-charm@0.4.0"]]
-
-[[package]]
 name = "centau/vide"
 version = "0.4.1"
 dependencies = []
@@ -16,6 +11,41 @@ dependencies = []
 name = "csqrl/sift"
 version = "0.0.11"
 dependencies = []
+
+[[package]]
+name = "evaera/promise"
+version = "4.0.0"
+dependencies = []
+
+[[package]]
+name = "evilbocchi/alyanum"
+version = "1.2.0"
+dependencies = []
+
+[[package]]
+name = "howmanysmall/janitor"
+version = "1.18.3"
+dependencies = [["Promise", "howmanysmall/typed-promise@4.0.6"]]
+
+[[package]]
+name = "howmanysmall/typed-promise"
+version = "4.0.6"
+dependencies = [["Promise", "evaera/promise@4.0.0"]]
+
+[[package]]
+name = "ldgerrits/quickzone"
+version = "1.5.1"
+dependencies = []
+
+[[package]]
+name = "leifstout/dataservice"
+version = "1.0.0"
+dependencies = [["Janitor", "howmanysmall/janitor@1.18.3"], ["Networker", "leifstout/networker@0.3.1"], ["ProfileStore", "lm-loleris/profilestore@1.0.3"], ["Signal", "sleitnick/signal@2.0.3"]]
+
+[[package]]
+name = "leifstout/networker"
+version = "0.3.1"
+dependencies = [["Signal", "sleitnick/signal@2.0.3"]]
 
 [[package]]
 name = "littensy/charm"
@@ -28,9 +58,29 @@ version = "0.4.0"
 dependencies = [["Charm", "littensy/charm@0.11.0"]]
 
 [[package]]
+name = "littensy/ripple"
+version = "0.10.2"
+dependencies = []
+
+[[package]]
 name = "littensy/vide-charm"
 version = "0.4.0"
 dependencies = [["Charm", "littensy/charm@0.11.0"], ["Vide", "centau/vide@0.4.1"]]
+
+[[package]]
+name = "littensy/vide-ripple"
+version = "0.10.2"
+dependencies = [["Ripple", "littensy/ripple@0.10.2"], ["Vide", "centau/vide@0.4.1"]]
+
+[[package]]
+name = "lm-loleris/profilestore"
+version = "1.0.3"
+dependencies = []
+
+[[package]]
+name = "oddstrich/rojo-template"
+version = "0.1.0"
+dependencies = [["DataService", "leifstout/dataservice@1.0.0"], ["alyanum", "evilbocchi/alyanum@1.2.0"], ["charm", "littensy/charm@0.11.0"], ["charmSync", "littensy/charm-sync@0.4.0"], ["quickzone", "ldgerrits/quickzone@1.5.1"], ["ripple", "littensy/ripple@0.10.2"], ["sift", "csqrl/sift@0.0.11"], ["signal", "sleitnick/signal@2.0.3"], ["vide", "centau/vide@0.4.1"], ["vide-ripple", "littensy/vide-ripple@0.10.2"], ["videCharm", "littensy/vide-charm@0.4.0"]]
 
 [[package]]
 name = "sleitnick/signal"

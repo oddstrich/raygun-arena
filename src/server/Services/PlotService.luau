@@ -40,7 +40,7 @@ local function AssignPlot(PlotInstance: Instance, Player: Player)
 end
 
 local function OnPlayerAdded(Player: Player)
-    for _, PlotInstance in CS:GetTagged(".Plot") do
+    for _, PlotInstance in CS:GetTagged("Plot") do
         if not PlotInstance:IsA("Model") then
             continue
         end

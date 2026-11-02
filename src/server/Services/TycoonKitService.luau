@@ -12,7 +12,7 @@ TycoonKitService.Init = function()
 
     tycoonKit.Parent = ServerStorage
 
-    for _, PlotInstance in CS:GetTagged(".Plot") do
+    for _, PlotInstance in CS:GetTagged("Plot") do
         if not PlotInstance:IsA("Model") then
             continue
         end
