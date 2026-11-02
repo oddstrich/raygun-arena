@@ -2,8 +2,11 @@ local Packet = require(game.ReplicatedStorage.Shared.Packet)
 
 local Packets = {}
 
--- Charm Sync: client asks for state, server replies with `{ SyncPayload }`
-Packets.RequestAtoms = Packet "RequestAtoms"
-Packets.SyncAtoms = Packet("SyncAtoms", Packet.Any)
+-- Charm Sync Packets
+Packets.RequestSignals = Packet "RequestSignals"
+Packets.SyncSignals = Packet("SyncSignals", Packet.Any)
+
+-- Messages
+Packets.ShowMessage = Packet("ShowMessage", Packet.String, Packet.Color3)
 
 return Packets
