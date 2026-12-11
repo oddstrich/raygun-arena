@@ -1,0 +1,10 @@
+# Project place file
+/island-generation.rbxlx
+
+# Roblox Studio lock files
+/*.rbxlx.lock
+/*.rbxl.lock
+
+# Wally packages
+Packages/
+sourcemap.json
