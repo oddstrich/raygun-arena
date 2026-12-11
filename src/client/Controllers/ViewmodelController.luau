@@ -10,143 +10,108 @@ local GameplayHudController = require(script.Parent.GameplayHudController)
 
 local ViewmodelController = {}
 
-local POSE_FOV = 70
+-- The rig's animations were authored for this vertical field of view.
 local CAMERA_FOV = 94
-local VIEWMODEL_DEPTH_SCALE = math.tan(math.rad(POSE_FOV / 2)) / math.tan(math.rad(CAMERA_FOV / 2))
-local READY_POSE = CFrame.new(1.40, -1.04, -3.64) * CFrame.Angles(math.rad(6), math.rad(20), math.rad(-4))
-local RUN_POSE = CFrame.new(0.16, -1.12, -4.15) * CFrame.Angles(math.rad(-4), math.rad(60), math.rad(3))
-local SLIDE_POSE = CFrame.new(0.95, -1.24, -3.65) * CFrame.Angles(math.rad(11), math.rad(28), math.rad(-11))
-local SIGHT_CENTER = Vector3.new(0, 0.49, -0.4)
-local ADS_POSE = CFrame.new(0, 0, -2.24) * CFrame.new(-SIGHT_CENTER)
-local AIM_DURATION = 0.2
-local REFERENCE_FRAME = 1 / 60
-local RECOIL_ATTACK = 3 * REFERENCE_FRAME
-local RECOIL_HOLD_END = 17 * REFERENCE_FRAME
-local FIRE_INTERVAL = 50 * REFERENCE_FRAME
+local CLIP_IDS = {
+	Idle = "rbxassetid://134152690609483",
+	ADS = "rbxassetid://72633979950453",
+	Falling = "rbxassetid://91995635991492",
+	Jumping = "rbxassetid://117018515432130",
+	Shooting = "rbxassetid://71297290193533",
+	Sliding = "rbxassetid://124333404732688",
+	Walking = "rbxassetid://109990442679826",
+}
+local GUN_BONE = "VmJ05"
+-- The GLB importer puts the viewmodel's front on +Z. The camera looks down -Z.
+local CAMERA_TO_RIG = CFrame.Angles(0, math.pi, 0)
+local TRANSITION_TIME = 0.08
+local FIRE_INTERVAL = 50 / 60
 local SHOT_RANGE = 500
 local PULSE_DURATION = 0.045
-local RECOIL_POSE = CFrame.new(1.42, -1.00, -2.83) * CFrame.Angles(math.rad(55), math.rad(26), math.rad(8))
-local RECOIL_HOLD_POSE = CFrame.new(1.38, -1.07, -2.94) * CFrame.Angles(math.rad(52), math.rad(25), math.rad(7))
-local MUZZLE_OFFSET = Vector3.new(0, 0.03, -1.35)
+-- Front of RayGun_Body, relative to the weapon's GunAnchor.
+local MUZZLE_OFFSET = Vector3.new(0, 0.11, -1.66)
 local PULSE_COLOR = Color3.fromRGB(92, 226, 255)
 local FLASH_COLOR = Color3.fromRGB(255, 224, 149)
-local RIGHT_WRIST = Vector3.new(0.16, -0.43, 0.04)
-local LEFT_WRIST = Vector3.new(-0.17, -0.42, -0.23)
-local READY_RIGHT_ELBOW = Vector3.new(2.22, -1.67, -1.28)
-local READY_LEFT_ELBOW = Vector3.new(-0.28, -1.88, -1.28)
-local RUN_RIGHT_ELBOW = Vector3.new(2.8, -1.33, -1.56)
-local RUN_LEFT_ELBOW = Vector3.new(-0.7, -1.83, -1.52)
-local FIRE_RIGHT_ELBOW = Vector3.new(2.16, -1.69, -1.37)
-local FIRE_LEFT_ELBOW = Vector3.new(0.13, -1.77, -1.34)
-local ADS_RIGHT_ELBOW = Vector3.new(1.9, -0.98, -1)
-local ADS_LEFT_ELBOW = Vector3.new(-1.75, -1.2, -1)
+-- Helper parts that exist only to carry joints.
+local HIDDEN_PARTS = { RootPart = true, BoneAnchors = true, GunAnchor = true }
 
-local SLIDE_COLOR = Color3.fromRGB(188, 203, 209)
-local FRAME_COLOR = Color3.fromRGB(47, 64, 70)
-local SIGHT_COLOR = Color3.fromRGB(28, 35, 40)
-local SLEEVE_COLOR = Color3.fromRGB(102, 117, 95)
-local GLOVE_COLOR = Color3.fromRGB(57, 62, 54)
-
-local function addPart(model, name, size, offset, color)
+local function addEffectPart(parent, name, size, pose, color)
 	local part = Instance.new("Part")
 	part.Name = name
 	part.Size = size
-	part.CFrame = offset
+	part.CFrame = pose
 	part.Color = color
-	part.Material = Enum.Material.SmoothPlastic
+	part.Material = Enum.Material.Neon
 	part.Anchored = true
 	part.CanCollide = false
 	part.CanTouch = false
 	part.CanQuery = false
 	part.CastShadow = false
-	part.Parent = model
+	part.Parent = parent
 	return part
 end
 
-local function poseForearm(part, elbow, wrist, thickness)
-	local midpoint = (elbow + wrist) / 2
-	part.Size = Vector3.new(0.56, thickness, (wrist - elbow).Magnitude)
-	part.CFrame = CFrame.lookAt(midpoint, wrist)
+local function prepareParts(model)
+	for _, part in model:GetDescendants() do
+		if part:IsA("BasePart") then
+			part.Anchored = false
+			part.CanCollide = false
+			part.CanTouch = false
+			part.CanQuery = false
+			part.CastShadow = false
+			part.Massless = true
+			if HIDDEN_PARTS[part.Name] then
+				part.Transparency = 1
+			end
+		end
+	end
 end
 
 local function buildViewmodel()
-	local model = Instance.new("Model")
+	local model = ReplicatedStorage:WaitForChild("Viewmodel_SkinnedRuntime"):Clone()
 	model.Name = "FirstPersonViewmodel"
-	model.WorldPivot = CFrame.identity
+	local weapon = ReplicatedStorage:WaitForChild("RayGun_Weapon"):Clone()
+	prepareParts(model)
+	prepareParts(weapon)
 
-	-- The origin sits at the rear of the slide. The front points down local -Z.
-	addPart(model, "Slide", Vector3.new(0.46, 0.36, 1.45), CFrame.new(0, -0.02, -0.5), SLIDE_COLOR)
-	addPart(model, "LowerFrame", Vector3.new(0.46, 0.17, 1.28), CFrame.new(0, -0.2, -0.44), FRAME_COLOR)
-	local gripPose = CFrame.new(0, -0.53, 0.02) * CFrame.Angles(math.rad(-14), 0, 0)
-	addPart(model, "Grip", Vector3.new(0.37, 0.62, 0.43), gripPose, FRAME_COLOR)
-	addPart(model, "GripBase", Vector3.new(0.41, 0.08, 0.48), gripPose * CFrame.new(0, -0.31, 0), SIGHT_COLOR)
-	addPart(model, "FrontInset", Vector3.new(0.24, 0.17, 0.025), CFrame.new(0, 0.03, -1.23), SIGHT_COLOR)
-	addPart(model, "RearInset", Vector3.new(0.14, 0.19, 0.025), CFrame.new(0, -0.03, 0.23), FRAME_COLOR)
-	addPart(model, "GuardFront", Vector3.new(0.12, 0.22, 0.07), CFrame.new(0, -0.36, -0.58), FRAME_COLOR)
-	addPart(model, "GuardBottom", Vector3.new(0.14, 0.075, 0.47), CFrame.new(0, -0.47, -0.37), FRAME_COLOR)
+	local root = model:WaitForChild("RootPart")
+	root.Anchored = true
+	local gunBone = root:FindFirstChild(GUN_BONE, true)
+	local weaponAnchor = weapon:FindFirstChild("GunAnchor", true)
+	local anchorToPivot = weaponAnchor.CFrame:ToObjectSpace(weapon:GetPivot())
 
-	addPart(model, "OpticBase", Vector3.new(0.41, 0.15, 0.34), CFrame.new(0, 0.23, SIGHT_CENTER.Z + 0.09), SIGHT_COLOR)
-	local optic = CFrame.new(SIGHT_CENTER)
-	local railSize = Vector3.new(0.035, 0.19, 0.055)
-	for _, side in ipairs({ -1, 1 }) do
-		local name = if side < 0 then "OpticLeft" else "OpticRight"
-		local railAngle = math.rad(24 * side)
-		addPart(model, name .. "Upper", railSize, optic * CFrame.new(side * 0.22, 0.082, 0) * CFrame.Angles(0, 0, railAngle), SIGHT_COLOR)
-		addPart(model, name .. "Lower", railSize, optic * CFrame.new(side * 0.22, -0.082, 0) * CFrame.Angles(0, 0, -railAngle), SIGHT_COLOR)
+	-- The weapon is a separate, rigid model. Position it using the animated bone
+	-- after the Animator has evaluated the pose for this frame.
+	for _, part in weapon:GetDescendants() do
+		if part:IsA("BasePart") then
+			part.Anchored = true
+		end
 	end
-	addPart(model, "OpticTop", Vector3.new(0.39, 0.036, 0.055), optic * CFrame.new(0, 0.163, 0), SIGHT_COLOR)
-	addPart(model, "OpticBottom", Vector3.new(0.39, 0.045, 0.055), optic * CFrame.new(0, -0.163, 0), SIGHT_COLOR)
+	weapon.Parent = model
 
-	addPart(model, "RightHand", Vector3.new(0.33, 0.37, 0.38), CFrame.new(RIGHT_WRIST), GLOVE_COLOR)
-	addPart(model, "LeftHand", Vector3.new(0.32, 0.34, 0.43), CFrame.new(LEFT_WRIST), GLOVE_COLOR)
-
-	local rightArm = addPart(model, "RightForearm", Vector3.one, CFrame.new(RIGHT_WRIST), SLEEVE_COLOR)
-	local leftArm = addPart(model, "LeftForearm", Vector3.one, CFrame.new(LEFT_WRIST), SLEEVE_COLOR)
-	return model, rightArm, leftArm
+	local controller = model:FindFirstChildOfClass("AnimationController") or Instance.new("AnimationController")
+	controller.Parent = model
+	local animator = controller:FindFirstChildOfClass("Animator") or Instance.new("Animator")
+	animator.Parent = controller
+	return model, root, weapon, weaponAnchor, anchorToPivot, gunBone, animator
 end
 
-local function smoothStep(alpha)
-	return alpha * alpha * (3 - 2 * alpha)
-end
-
-local function sampleShot(shotAge)
-	if shotAge >= FIRE_INTERVAL then
-		return 0, CFrame.identity
+local function loadTracks(animator)
+	local tracks = {}
+	for name, id in CLIP_IDS do
+		local animation = Instance.new("Animation")
+		animation.Name = name
+		animation.AnimationId = id
+		animation.Parent = animator
+		local track = animator:LoadAnimation(animation)
+		track.Priority = if name == "Shooting" then Enum.AnimationPriority.Action2 else Enum.AnimationPriority.Action
+		track.Looped = name == "Idle" or name == "Walking" or name == "Falling"
+		tracks[name] = track
 	end
-
-	local attack = math.clamp(shotAge / RECOIL_ATTACK, 0, 1)
-	local hold = math.clamp((shotAge - RECOIL_ATTACK) / (RECOIL_HOLD_END - RECOIL_ATTACK), 0, 1)
-	local recovery = math.clamp((shotAge - RECOIL_HOLD_END) / (FIRE_INTERVAL - RECOIL_HOLD_END), 0, 1)
-	local followThrough = math.sin(recovery * math.pi) ^ 2
-	local twist = CFrame.Angles(0, math.rad(5) * followThrough, math.rad(-14) * followThrough)
-	local weight = (1 - (1 - attack) ^ 2) * (1 - smoothStep(recovery))
-	return weight, RECOIL_POSE:Lerp(RECOIL_HOLD_POSE, smoothStep(hold)) * twist
+	return tracks
 end
 
-local function adjustViewmodelDepth(position)
-	return Vector3.new(position.X, position.Y, position.Z * VIEWMODEL_DEPTH_SCALE)
-end
-
-local function poseViewmodel(model, rightArm, leftArm, cameraPose, aimAlpha, runAlpha, slideAlpha, movementPose, shotWeight, shotPose)
-	local hipPose = READY_POSE:Lerp(RUN_POSE, runAlpha):Lerp(SLIDE_POSE, slideAlpha)
-	local basePose = movementPose * hipPose:Lerp(ADS_POSE, aimAlpha)
-	local localPose = basePose:Lerp(shotPose, shotWeight)
-	-- Use the sight as the framing anchor while keeping the raygun rigid.
-	local sightPosition = localPose * SIGHT_CENTER
-	local depthOffset = adjustViewmodelDepth(sightPosition) - sightPosition
-	local gunPose = cameraPose * (localPose + depthOffset)
-	local armTravel = movementPose.Position * 0.45
-	local rightElbow = READY_RIGHT_ELBOW:Lerp(RUN_RIGHT_ELBOW, runAlpha):Lerp(ADS_RIGHT_ELBOW, aimAlpha) + armTravel
-	local leftElbow = READY_LEFT_ELBOW:Lerp(RUN_LEFT_ELBOW, runAlpha):Lerp(ADS_LEFT_ELBOW, aimAlpha) + armTravel
-	rightElbow = rightElbow:Lerp(FIRE_RIGHT_ELBOW, shotWeight)
-	leftElbow = leftElbow:Lerp(FIRE_LEFT_ELBOW, shotWeight)
-	local sleeveThickness = math.lerp(0.62, 0.43, aimAlpha * (1 - shotWeight))
-	model:PivotTo(gunPose)
-	poseForearm(rightArm, cameraPose * adjustViewmodelDepth(rightElbow), gunPose * RIGHT_WRIST, sleeveThickness)
-	poseForearm(leftArm, cameraPose * adjustViewmodelDepth(leftElbow), gunPose * LEFT_WRIST, sleeveThickness)
-end
-
-local function fireRaygun(camera, character, viewmodel)
+local function fireRaygun(camera, character, muzzleAnchor)
 	GameplayAudioController.PlayRaygun()
 	local cameraPose = camera.CFrame
 	local raycastParams = RaycastParams.new()
@@ -157,17 +122,16 @@ local function fireRaygun(camera, character, viewmodel)
 	local aimHit = workspace:Raycast(cameraPose.Position, aimDirection, raycastParams)
 	local aimPoint = if aimHit then aimHit.Position else cameraPose.Position + aimDirection
 
-	local gunPose = viewmodel:GetPivot()
-	local muzzlePosition = gunPose * MUZZLE_OFFSET
+	local anchorPose = muzzleAnchor.CFrame
+	local muzzlePosition = anchorPose * MUZZLE_OFFSET
 	-- Check the muzzle path too so nearby cover can stop the visible pulse.
 	local muzzleHit = workspace:Raycast(muzzlePosition, aimPoint - muzzlePosition, raycastParams)
 	local endPoint = if muzzleHit then muzzleHit.Position else aimPoint
 	local distance = (endPoint - muzzlePosition).Magnitude
 
-	local flashPose = CFrame.lookAlong(muzzlePosition, gunPose.LookVector)
-	local flash = addPart(viewmodel, "RaygunMuzzleFlash", Vector3.new(0.27, 0.27, 0.48), flashPose, FLASH_COLOR)
+	local flashPose = CFrame.lookAlong(muzzlePosition, anchorPose.LookVector)
+	local flash = addEffectPart(camera, "RaygunMuzzleFlash", Vector3.new(0.27, 0.27, 0.48), flashPose, FLASH_COLOR)
 	flash.Shape = Enum.PartType.Ball
-	flash.Material = Enum.Material.Neon
 	local light = Instance.new("PointLight")
 	light.Color = FLASH_COLOR
 	light.Brightness = 3
@@ -177,8 +141,7 @@ local function fireRaygun(camera, character, viewmodel)
 
 	if distance >= 0.05 then
 		local tracerPose = CFrame.lookAt(muzzlePosition:Lerp(endPoint, 0.5), endPoint)
-		local tracer = addPart(camera, "RaygunPulse", Vector3.new(0.055, 0.055, distance), tracerPose, PULSE_COLOR)
-		tracer.Material = Enum.Material.Neon
+		local tracer = addEffectPart(camera, "RaygunPulse", Vector3.new(0.055, 0.055, distance), tracerPose, PULSE_COLOR)
 		Debris:AddItem(tracer, PULSE_DURATION)
 	end
 end
@@ -202,36 +165,45 @@ function ViewmodelController.Start()
 	fireBinding.KeyCode = Enum.KeyCode.MouseLeftButton
 	fireBinding.Parent = fireAction
 
-	local aimAlpha = 0
-	local aiming = false
-	local function setAiming(value)
-		aiming = value
-		GameplayHudController.SetAiming(value)
-	end
 	local activeCharacter
 	local activeCamera
 	local previousFieldOfView
 	local viewmodel
-	local rightArm
-	local leftArm
+	local viewmodelRoot
+	local weapon
+	local muzzleAnchor
+	local anchorToPivot
+	local gunBone
+	local tracks
+	local activeTrack
+	local aiming = false
 	local nextShotAt = 0
 	local shotAt = -math.huge
-	local runAlpha = 0
-	local strideAlpha = 0
 	local stridePhase = 0
-	local airOffset = 0
-	local landingOffset = 0
-	local lastAirVelocity = 0
-	local previousCameraRotation
-	local turnLag = Vector2.zero
+
+	local function destroyViewmodel()
+		if viewmodel then
+			viewmodel:Destroy()
+			viewmodel = nil
+			viewmodelRoot = nil
+			weapon = nil
+			muzzleAnchor = nil
+			anchorToPivot = nil
+			gunBone = nil
+			tracks = nil
+			activeTrack = nil
+		end
+	end
 
 	aimAction.Pressed:Connect(function()
 		if viewmodel and not GuiService.MenuIsOpen and not UserInputService:GetFocusedTextBox() then
-			setAiming(true)
+			aiming = true
+			GameplayHudController.SetAiming(true)
 		end
 	end)
 	aimAction.Released:Connect(function()
-		setAiming(false)
+		aiming = false
+		GameplayHudController.SetAiming(false)
 	end)
 	fireAction.Pressed:Connect(function()
 		if not viewmodel or GuiService.MenuIsOpen or UserInputService:GetFocusedTextBox() then
@@ -251,12 +223,16 @@ function ViewmodelController.Start()
 		if now >= nextShotAt then
 			nextShotAt = now + FIRE_INTERVAL
 			shotAt = now
+			local shooting = tracks.Shooting
+			shooting:Play(0)
+			shooting.TimePosition = 0
 			GameplayHudController.SetCharge(0)
-			fireRaygun(activeCamera, character, viewmodel)
+			fireRaygun(activeCamera, character, muzzleAnchor)
 		end
 	end)
 	UserInputService.WindowFocusReleased:Connect(function()
-		setAiming(false)
+		aiming = false
+		GameplayHudController.SetAiming(false)
 	end)
 	inputContext.Parent = ReplicatedStorage
 
@@ -265,23 +241,13 @@ function ViewmodelController.Start()
 		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 		if character ~= activeCharacter or not humanoid or humanoid.Health <= 0 then
 			activeCharacter = character
-			aimAlpha = 0
-			setAiming(false)
+			aiming = false
+			GameplayHudController.SetAiming(false)
 			nextShotAt = 0
 			shotAt = -math.huge
 			GameplayHudController.SetCharge(1)
-			runAlpha = 0
-			strideAlpha = 0
 			stridePhase = 0
-			airOffset = 0
-			landingOffset = 0
-			lastAirVelocity = 0
-			previousCameraRotation = nil
-			turnLag = Vector2.zero
-			if viewmodel then
-				viewmodel:Destroy()
-				viewmodel = nil
-			end
+			destroyViewmodel()
 		end
 
 		local camera = workspace.CurrentCamera
@@ -290,86 +256,68 @@ function ViewmodelController.Start()
 				activeCamera.FieldOfView = previousFieldOfView
 			end
 			activeCamera = camera
-			previousCameraRotation = nil
-			turnLag = Vector2.zero
 			if camera then
 				previousFieldOfView = camera.FieldOfView
 				camera.FieldOfView = CAMERA_FOV
 			end
-			if viewmodel then
-				viewmodel:Destroy()
-				viewmodel = nil
-			end
+			destroyViewmodel()
 		end
 
 		if not camera or not humanoid or humanoid.Health <= 0 then
 			return
 		end
 
-		local step = deltaTime / AIM_DURATION
-		aimAlpha = math.clamp(aimAlpha + (if aiming then step else -step), 0, 1)
-		local shotAge = os.clock() - shotAt
-		GameplayHudController.SetCharge(math.min(shotAge / FIRE_INTERVAL, 1))
-		local shotWeight, shotPose = sampleShot(shotAge)
-		local easedAimAlpha = smoothStep(aimAlpha)
+		GameplayHudController.SetCharge(math.min((os.clock() - shotAt) / FIRE_INTERVAL, 1))
 		if not viewmodel then
-			viewmodel, rightArm, leftArm = buildViewmodel()
+			local animator
+			viewmodel, viewmodelRoot, weapon, muzzleAnchor, anchorToPivot, gunBone, animator = buildViewmodel()
 			viewmodel.Parent = camera
+			tracks = loadTracks(animator)
 		end
+		viewmodelRoot.CFrame = camera.CFrame * CAMERA_TO_RIG
+		weapon:PivotTo(gunBone.TransformedWorldCFrame * anchorToPivot)
+
 		local root = humanoid.RootPart
 		local velocity = if root then root.AssemblyLinearVelocity else Vector3.zero
 		local grounded = root ~= nil and humanoid.FloorMaterial ~= Enum.Material.Air
-		local moveDirection = humanoid.MoveDirection
-		local cameraForward = Vector3.yAxis:Cross(camera.CFrame.RightVector)
-		local forwardInput = moveDirection:Dot(cameraForward)
-		local planarSpeed = Vector3.new(velocity.X, 0, velocity.Z):Dot(moveDirection)
-		local strideTarget = if grounded then math.clamp((planarSpeed - 1) / 15, 0, 1) else 0
-		local runTarget = strideTarget * math.clamp((forwardInput + 0.5) / 1.25, 0, 1)
-		local blend = 1 - math.exp(-16 * deltaTime)
-		runAlpha = math.lerp(runAlpha, runTarget, blend)
-		strideAlpha = math.lerp(strideAlpha, strideTarget, blend)
+		local planarSpeed = Vector3.new(velocity.X, 0, velocity.Z):Dot(humanoid.MoveDirection)
 		local sliding = character:GetAttribute("IsSliding") == true
+		local state = humanoid:GetState()
+		local clip = "Idle"
+		if sliding then
+			clip = "Sliding"
+		elseif state == Enum.HumanoidStateType.Jumping or (not grounded and velocity.Y > 0) then
+			clip = "Jumping"
+		elseif not grounded and state == Enum.HumanoidStateType.Freefall then
+			clip = "Falling"
+		elseif aiming then
+			clip = "ADS"
+		elseif grounded and not humanoid.Sit and planarSpeed > 2 then
+			clip = "Walking"
+		end
+		local track = tracks[clip]
+		if track ~= activeTrack then
+			if activeTrack then
+				activeTrack:Stop(TRANSITION_TIME)
+			end
+			track:Play(if activeTrack then TRANSITION_TIME else 0)
+			activeTrack = track
+		end
+		if not track.Looped and track.Length > 0 and track.TimePosition + deltaTime >= track.Length then
+			-- Hold the final pose while the gameplay state is still active.
+			track.TimePosition = math.max(track.Length - 0.0001, 0)
+			track:AdjustSpeed(0)
+		end
 		if grounded and not sliding and not humanoid.Sit and planarSpeed > 2 then
 			local nextPhase = stridePhase + deltaTime * planarSpeed * 0.42
-			-- The vertical bob reaches its low point at pi/2 and 3pi/2.
+			-- A footstep lands each time the stride passes pi/2 or 3pi/2.
 			if math.floor(nextPhase / math.pi + 0.5) > math.floor(stridePhase / math.pi + 0.5) then
 				GameplayAudioController.PlayFootstep(root)
 			end
 			stridePhase = nextPhase % (2 * math.pi)
-		elseif strideAlpha < 0.05 then
+		else
 			stridePhase = 0
 		end
-
-		landingOffset *= math.exp(-15 * deltaTime)
-		if grounded then
-			landingOffset = math.max(landingOffset, math.clamp(-lastAirVelocity * 0.0035, 0, 0.23))
-			lastAirVelocity = 0
-		else
-			lastAirVelocity = velocity.Y
-		end
-		airOffset = math.lerp(airOffset, math.clamp(-lastAirVelocity * 0.004, -0.13, 0.15), blend)
-
-		local cameraRotation = camera.CFrame.Rotation
-		turnLag *= math.exp(-10 * deltaTime)
-		if previousCameraRotation then
-			local pitch, yaw = previousCameraRotation:ToObjectSpace(cameraRotation):ToOrientation()
-			turnLag = Vector2.new(
-				math.clamp(turnLag.X + 1.25 * yaw, -0.45, 0.45),
-				math.clamp(turnLag.Y - 0.48 * pitch, -0.15, 0.15)
-			)
-		end
-		previousCameraRotation = cameraRotation
-
-		local swing = math.sin(stridePhase) * strideAlpha
-		local footfall = (math.cos(2 * stridePhase) - 1) * 0.5 * strideAlpha
-		local sideTravel = math.lerp(0.09, 0.14, runAlpha) * swing + turnLag.X
-		local verticalTravel = 0.075 * footfall + airOffset - landingOffset + turnLag.Y
-		local slideAlpha = character:GetAttribute("SlidePoseAlpha") or 0
-		local movementPose = CFrame.new(sideTravel, verticalTravel, 0.065 * footfall)
-			* CFrame.Angles(0.023 * footfall - 0.25 * airOffset, 0.006 * swing, 0.013 * swing)
-		movementPose = CFrame.identity:Lerp(movementPose, (1 - easedAimAlpha) * (1 - slideAlpha))
-
-		poseViewmodel(viewmodel, rightArm, leftArm, camera.CFrame, easedAimAlpha, runAlpha, slideAlpha, movementPose, shotWeight, shotPose)
 	end)
 end
 
