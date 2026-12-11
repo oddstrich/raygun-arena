@@ -8,6 +8,8 @@ After cloning, and after adding or changing a Wally package:
 That installs the toolchain pinned in `rokit.toml`, installs the Wally
 packages, and regenerates `sourcemap.json` and the package type exports.
 
+See [Viewmodel animations](docs/viewmodel-animations.md) for the Blender-to-Roblox export workflow and Studio setup.
+
 ## State sync
 
 Synced state lives in Charm signals declared in `src/shared/Signals.luau`.
