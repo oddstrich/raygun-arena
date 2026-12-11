@@ -13,13 +13,13 @@ local ViewmodelController = {}
 -- The rig's animations were authored for this vertical field of view.
 local CAMERA_FOV = 94
 local CLIP_IDS = {
-	Idle = "rbxassetid://134152690609483",
-	ADS = "rbxassetid://72633979950453",
-	Falling = "rbxassetid://91995635991492",
-	Jumping = "rbxassetid://117018515432130",
-	Shooting = "rbxassetid://71297290193533",
-	Sliding = "rbxassetid://124333404732688",
-	Walking = "rbxassetid://109990442679826",
+	Idle = "rbxassetid://121802589991332",
+	ADS = "rbxassetid://120685544689869",
+	Shooting = "rbxassetid://127851433691085",
+	ShootingADS = "rbxassetid://114019369232785",
+	ShootingWalking = "rbxassetid://128276596507881",
+	Sliding = "rbxassetid://87813053859121",
+	Walking = "rbxassetid://114900138568753",
 }
 local GUN_BONE = "VmJ05"
 -- The GLB importer puts the viewmodel's front on +Z. The camera looks down -Z.
@@ -104,8 +104,10 @@ local function loadTracks(animator)
 		animation.AnimationId = id
 		animation.Parent = animator
 		local track = animator:LoadAnimation(animation)
-		track.Priority = if name == "Shooting" then Enum.AnimationPriority.Action2 else Enum.AnimationPriority.Action
-		track.Looped = name == "Idle" or name == "Walking" or name == "Falling"
+		local isShot = string.sub(name, 1, #"Shooting") == "Shooting"
+		track.Priority = if isShot then Enum.AnimationPriority.Action2 else Enum.AnimationPriority.Action
+		-- Loop held poses so an animation step cannot stop them before we pause.
+		track.Looped = not isShot
 		tracks[name] = track
 	end
 	return tracks
@@ -176,7 +178,10 @@ function ViewmodelController.Start()
 	local gunBone
 	local tracks
 	local activeTrack
-	local aiming = false
+	local shotTrack
+	local airborneOffset = 0
+	local aimHeld = false
+	local walking = false
 	local nextShotAt = 0
 	local shotAt = -math.huge
 	local stridePhase = 0
@@ -192,18 +197,19 @@ function ViewmodelController.Start()
 			gunBone = nil
 			tracks = nil
 			activeTrack = nil
+			shotTrack = nil
+			walking = false
+			airborneOffset = 0
 		end
 	end
 
 	aimAction.Pressed:Connect(function()
 		if viewmodel and not GuiService.MenuIsOpen and not UserInputService:GetFocusedTextBox() then
-			aiming = true
-			GameplayHudController.SetAiming(true)
+			aimHeld = true
 		end
 	end)
 	aimAction.Released:Connect(function()
-		aiming = false
-		GameplayHudController.SetAiming(false)
+		aimHeld = false
 	end)
 	fireAction.Pressed:Connect(function()
 		if not viewmodel or GuiService.MenuIsOpen or UserInputService:GetFocusedTextBox() then
@@ -223,16 +229,20 @@ function ViewmodelController.Start()
 		if now >= nextShotAt then
 			nextShotAt = now + FIRE_INTERVAL
 			shotAt = now
-			local shooting = tracks.Shooting
-			shooting:Play(0)
-			shooting.TimePosition = 0
+			if shotTrack then
+				shotTrack:Stop(0)
+			end
+			local aiming = aimHeld and character:GetAttribute("IsSliding") ~= true
+			shotTrack = if aiming then tracks.ShootingADS elseif walking then tracks.ShootingWalking else tracks.Shooting
+			shotTrack:Play(0)
+			shotTrack.TimePosition = 0
+			GameplayHudController.SetAiming(aiming)
 			GameplayHudController.SetCharge(0)
 			fireRaygun(activeCamera, character, muzzleAnchor)
 		end
 	end)
 	UserInputService.WindowFocusReleased:Connect(function()
-		aiming = false
-		GameplayHudController.SetAiming(false)
+		aimHeld = false
 	end)
 	inputContext.Parent = ReplicatedStorage
 
@@ -241,7 +251,7 @@ function ViewmodelController.Start()
 		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 		if character ~= activeCharacter or not humanoid or humanoid.Health <= 0 then
 			activeCharacter = character
-			aiming = false
+			aimHeld = false
 			GameplayHudController.SetAiming(false)
 			nextShotAt = 0
 			shotAt = -math.huge
@@ -274,41 +284,44 @@ function ViewmodelController.Start()
 			viewmodel.Parent = camera
 			tracks = loadTracks(animator)
 		end
-		viewmodelRoot.CFrame = camera.CFrame * CAMERA_TO_RIG
-		weapon:PivotTo(gunBone.TransformedWorldCFrame * anchorToPivot)
-
 		local root = humanoid.RootPart
 		local velocity = if root then root.AssemblyLinearVelocity else Vector3.zero
 		local grounded = root ~= nil and humanoid.FloorMaterial ~= Enum.Material.Air
 		local planarSpeed = Vector3.new(velocity.X, 0, velocity.Z):Dot(humanoid.MoveDirection)
 		local sliding = character:GetAttribute("IsSliding") == true
+		walking = grounded and not sliding and not humanoid.Sit and planarSpeed > 2
 		local state = humanoid:GetState()
+		local airborne = not grounded and (state == Enum.HumanoidStateType.Jumping or state == Enum.HumanoidStateType.Freefall)
+		-- Let the arms lag behind vertical movement and settle smoothly on landing.
+		local targetOffset = if airborne then math.clamp(-velocity.Y * 0.012, -0.28, 0.28) else 0
+		airborneOffset += (targetOffset - airborneOffset) * (1 - math.exp(-deltaTime * 15))
+		viewmodelRoot.CFrame = camera.CFrame * CFrame.new(0, airborneOffset, 0)
+			* CFrame.Angles(airborneOffset * 0.12, 0, 0) * CAMERA_TO_RIG
+		weapon:PivotTo(gunBone.TransformedWorldCFrame * anchorToPivot)
+
 		local clip = "Idle"
 		if sliding then
 			clip = "Sliding"
-		elseif state == Enum.HumanoidStateType.Jumping or (not grounded and velocity.Y > 0) then
-			clip = "Jumping"
-		elseif not grounded and state == Enum.HumanoidStateType.Freefall then
-			clip = "Falling"
-		elseif aiming then
+		elseif aimHeld and (not (shotTrack and shotTrack.IsPlaying) or shotTrack == tracks.ShootingADS) then
 			clip = "ADS"
-		elseif grounded and not humanoid.Sit and planarSpeed > 2 then
+		elseif walking then
 			clip = "Walking"
 		end
 		local track = tracks[clip]
 		if track ~= activeTrack then
+			GameplayHudController.SetAiming(clip == "ADS")
 			if activeTrack then
 				activeTrack:Stop(TRANSITION_TIME)
 			end
-			track:Play(if activeTrack then TRANSITION_TIME else 0)
+			track:Play(if activeTrack then TRANSITION_TIME else 0, 1, 1)
 			activeTrack = track
 		end
-		if not track.Looped and track.Length > 0 and track.TimePosition + deltaTime >= track.Length then
+		if (clip == "ADS" or clip == "Sliding") and track.Length > 0 and track.TimePosition + deltaTime >= track.Length then
 			-- Hold the final pose while the gameplay state is still active.
 			track.TimePosition = math.max(track.Length - 0.0001, 0)
 			track:AdjustSpeed(0)
 		end
-		if grounded and not sliding and not humanoid.Sit and planarSpeed > 2 then
+		if walking then
 			local nextPhase = stridePhase + deltaTime * planarSpeed * 0.42
 			-- A footstep lands each time the stride passes pi/2 or 3pi/2.
 			if math.floor(nextPhase / math.pi + 0.5) > math.floor(stridePhase / math.pi + 0.5) then

@@ -8,7 +8,7 @@ Use the neutral-name pipeline with the original joint offsets. The older centere
 
 ## Export from Blender
 
-The authoring file is `Raygun_Arena_Viewmodel1.blend` in the team's Roblox asset folder. Run Blender 5.3 in background mode from the repository root:
+The authoring file is `Raygun_Arena_Viewmodel2.blend` in the team's Roblox asset folder. Run Blender 5.3 in background mode from the repository root:
 
 ```text
 blender -b <source.blend> --factory-startup --python-exit-code 1 --python tools/blender/export_viewmodel_anims.py -- --out <output-folder>
@@ -35,7 +35,7 @@ If MCP reports a missing scope or an unapproved path, report the specific grant 
 
 - `ReplicatedStorage.Viewmodel_SkinnedRuntime` comes from the verified B rig, model asset `132051675527963`. This is a place dependency outside the Rojo source tree. When setting up another place, insert that model under ReplicatedStorage with the exact runtime name. The controller hides `BoneAnchors` and `RootPart` on the runtime clone.
 - `ReplicatedStorage.RayGun_Weapon` is the separate weapon model. The [controller](../src/client/Controllers/ViewmodelController.luau) follows the first-person camera with `RootPart` and positions the weapon from `VmJ05.TransformedWorldCFrame`.
-- The controller owns the IDs and gameplay selection for Idle, Walking, Sliding, Jumping, Falling, ADS, and Shooting. In Studio Play, use WASD, Space, C, right mouse, and left mouse to exercise them. The controller currently loads clips directly through `Animator`. Animation Graph integration remains open.
-- All seven assets loaded successfully on the renamed rig. Idle was confirmed visually in Animation Editor, and the arms and weapon were seen together in a first-person Studio playtest. Full frame-by-frame comparison of the other six imported clips against Blender remains open.
+- The controller selects Idle, Walking, Sliding, and ADS. Firing uses standing or walking recoil and interrupts ADS until the shot finishes. Holding aim brings ADS back when the player is clear of the slide. Jump and fall use a camera-local viewmodel offset driven by vertical velocity. In Studio Play, use WASD, Space, C, right mouse, and left mouse to exercise them.
+- Author framing offsets on the upper arms. Roblox drops animated root translation on this rig, so moving only the root in Blender can produce a different framing in Studio.
 
 When debugging another import regression, compare GLBs that differ only in joint names and import them with identical settings. Compare evaluated skin transforms or vertices across frames and inspect playback from the actual first-person camera. Bone positions alone can miss rotation errors that scatter the skinned arms.
