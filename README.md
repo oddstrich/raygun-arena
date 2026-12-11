@@ -1,3 +1,5 @@
+# Raygun Arena
+
 After cloning, and after adding or changing a Wally package:
 ```
 ./setup.sh
@@ -34,3 +36,4 @@ through `Packets.SyncSignals`.
   production.
 - `PlotService` / `TycoonKitService`: plots tagged `Plot`, each given a clone of
   `Workspace.TycoonKit`.
+
