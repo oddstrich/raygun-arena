@@ -12,19 +12,10 @@ local ViewmodelController = {}
 
 -- The rig's animations were authored for this vertical field of view.
 local CAMERA_FOV = 94
-local CLIP_IDS = {
-	Idle = "rbxassetid://121802589991332",
-	ADS = "rbxassetid://120685544689869",
-	Shooting = "rbxassetid://127851433691085",
-	ShootingADS = "rbxassetid://114019369232785",
-	ShootingWalking = "rbxassetid://128276596507881",
-	Sliding = "rbxassetid://87813053859121",
-	Walking = "rbxassetid://114900138568753",
-}
+local GRAPH_ID = "rbxassetid://118209382542425"
 local GUN_BONE = "VmJ05"
 -- The GLB importer puts the viewmodel's front on +Z. The camera looks down -Z.
 local CAMERA_TO_RIG = CFrame.Angles(0, math.pi, 0)
-local TRANSITION_TIME = 0.08
 local FIRE_INTERVAL = 50 / 60
 local SHOT_RANGE = 500
 local PULSE_DURATION = 0.045
@@ -96,21 +87,15 @@ local function buildViewmodel()
 	return model, root, weapon, weaponAnchor, anchorToPivot, gunBone, animator
 end
 
-local function loadTracks(animator)
-	local tracks = {}
-	for name, id in CLIP_IDS do
-		local animation = Instance.new("Animation")
-		animation.Name = name
-		animation.AnimationId = id
-		animation.Parent = animator
-		local track = animator:LoadAnimation(animation)
-		local isShot = string.sub(name, 1, #"Shooting") == "Shooting"
-		track.Priority = if isShot then Enum.AnimationPriority.Action2 else Enum.AnimationPriority.Action
-		-- Loop held poses so an animation step cannot stop them before we pause.
-		track.Looped = not isShot
-		tracks[name] = track
-	end
-	return tracks
+local function loadGraph(animator)
+	local animation = Instance.new("Animation")
+	animation.Name = "ViewmodelGraph"
+	animation.AnimationId = GRAPH_ID
+	animation.Parent = animator
+	local track = animator:LoadAnimation(animation)
+	track.Priority = Enum.AnimationPriority.Action
+	track:Play(0)
+	return track
 end
 
 local function fireRaygun(camera, character, muzzleAnchor)
@@ -176,9 +161,7 @@ function ViewmodelController.Start()
 	local muzzleAnchor
 	local anchorToPivot
 	local gunBone
-	local tracks
-	local activeTrack
-	local shotTrack
+	local graphTrack
 	local airborneOffset = 0
 	local aimHeld = false
 	local walking = false
@@ -195,9 +178,7 @@ function ViewmodelController.Start()
 			muzzleAnchor = nil
 			anchorToPivot = nil
 			gunBone = nil
-			tracks = nil
-			activeTrack = nil
-			shotTrack = nil
+			graphTrack = nil
 			walking = false
 			airborneOffset = 0
 		end
@@ -229,13 +210,15 @@ function ViewmodelController.Start()
 		if now >= nextShotAt then
 			nextShotAt = now + FIRE_INTERVAL
 			shotAt = now
-			if shotTrack then
-				shotTrack:Stop(0)
-			end
 			local aiming = aimHeld and character:GetAttribute("IsSliding") ~= true
-			shotTrack = if aiming then tracks.ShootingADS elseif walking then tracks.ShootingWalking else tracks.Shooting
-			shotTrack:Play(0)
-			shotTrack.TimePosition = 0
+			local firedGraph = graphTrack
+			firedGraph:SetParameter("ShotKind", if aiming then 2 elseif walking then 1 else 0)
+			firedGraph:SetParameter("Fire", true)
+			task.delay(0.05, function()
+				if graphTrack == firedGraph then
+					firedGraph:SetParameter("Fire", false)
+				end
+			end)
 			GameplayHudController.SetAiming(aiming)
 			GameplayHudController.SetCharge(0)
 			fireRaygun(activeCamera, character, muzzleAnchor)
@@ -282,7 +265,7 @@ function ViewmodelController.Start()
 			local animator
 			viewmodel, viewmodelRoot, weapon, muzzleAnchor, anchorToPivot, gunBone, animator = buildViewmodel()
 			viewmodel.Parent = camera
-			tracks = loadTracks(animator)
+			graphTrack = loadGraph(animator)
 		end
 		local root = humanoid.RootPart
 		local velocity = if root then root.AssemblyLinearVelocity else Vector3.zero
@@ -299,28 +282,11 @@ function ViewmodelController.Start()
 			* CFrame.Angles(airborneOffset * 0.12, 0, 0) * CAMERA_TO_RIG
 		weapon:PivotTo(gunBone.TransformedWorldCFrame * anchorToPivot)
 
-		local clip = "Idle"
-		if sliding then
-			clip = "Sliding"
-		elseif aimHeld and (not (shotTrack and shotTrack.IsPlaying) or shotTrack == tracks.ShootingADS) then
-			clip = "ADS"
-		elseif walking then
-			clip = "Walking"
-		end
-		local track = tracks[clip]
-		if track ~= activeTrack then
-			GameplayHudController.SetAiming(clip == "ADS")
-			if activeTrack then
-				activeTrack:Stop(TRANSITION_TIME)
-			end
-			track:Play(if activeTrack then TRANSITION_TIME else 0, 1, 1)
-			activeTrack = track
-		end
-		if (clip == "ADS" or clip == "Sliding") and track.Length > 0 and track.TimePosition + deltaTime >= track.Length then
-			-- Hold the final pose while the gameplay state is still active.
-			track.TimePosition = math.max(track.Length - 0.0001, 0)
-			track:AdjustSpeed(0)
-		end
+		local aiming = aimHeld and not sliding
+		graphTrack:SetParameter("Aiming", aiming)
+		graphTrack:SetParameter("Walking", walking)
+		graphTrack:SetParameter("Sliding", sliding)
+		GameplayHudController.SetAiming(aiming)
 		if walking then
 			local nextPhase = stridePhase + deltaTime * planarSpeed * 0.42
 			-- A footstep lands each time the stride passes pi/2 or 3pi/2.
