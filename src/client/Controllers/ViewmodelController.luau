@@ -6,6 +6,7 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local GameplayAudioController = require(script.Parent.GameplayAudioController)
+local GameplayHudController = require(script.Parent.GameplayHudController)
 
 local ViewmodelController = {}
 
@@ -203,6 +204,10 @@ function ViewmodelController.Start()
 
 	local aimAlpha = 0
 	local aiming = false
+	local function setAiming(value)
+		aiming = value
+		GameplayHudController.SetAiming(value)
+	end
 	local activeCharacter
 	local activeCamera
 	local previousFieldOfView
@@ -222,11 +227,11 @@ function ViewmodelController.Start()
 
 	aimAction.Pressed:Connect(function()
 		if viewmodel and not GuiService.MenuIsOpen and not UserInputService:GetFocusedTextBox() then
-			aiming = true
+			setAiming(true)
 		end
 	end)
 	aimAction.Released:Connect(function()
-		aiming = false
+		setAiming(false)
 	end)
 	fireAction.Pressed:Connect(function()
 		if not viewmodel or GuiService.MenuIsOpen or UserInputService:GetFocusedTextBox() then
@@ -246,11 +251,12 @@ function ViewmodelController.Start()
 		if now >= nextShotAt then
 			nextShotAt = now + FIRE_INTERVAL
 			shotAt = now
+			GameplayHudController.SetCharge(0)
 			fireRaygun(activeCamera, character, viewmodel)
 		end
 	end)
 	UserInputService.WindowFocusReleased:Connect(function()
-		aiming = false
+		setAiming(false)
 	end)
 	inputContext.Parent = ReplicatedStorage
 
@@ -260,9 +266,10 @@ function ViewmodelController.Start()
 		if character ~= activeCharacter or not humanoid or humanoid.Health <= 0 then
 			activeCharacter = character
 			aimAlpha = 0
-			aiming = false
+			setAiming(false)
 			nextShotAt = 0
 			shotAt = -math.huge
+			GameplayHudController.SetCharge(1)
 			runAlpha = 0
 			strideAlpha = 0
 			stridePhase = 0
@@ -302,6 +309,7 @@ function ViewmodelController.Start()
 		local step = deltaTime / AIM_DURATION
 		aimAlpha = math.clamp(aimAlpha + (if aiming then step else -step), 0, 1)
 		local shotAge = os.clock() - shotAt
+		GameplayHudController.SetCharge(math.min(shotAge / FIRE_INTERVAL, 1))
 		local shotWeight, shotPose = sampleShot(shotAge)
 		local easedAimAlpha = smoothStep(aimAlpha)
 		if not viewmodel then
