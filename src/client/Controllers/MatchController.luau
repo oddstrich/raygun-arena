@@ -154,7 +154,12 @@ function Controller.Start()
 		}
 		state.streak = message.streak
 		if message.attacker then
-			local row = { attacker = message.attacker, target = message.target, localElimination = message.mine }
+			local row = {
+				attacker = message.attacker,
+				target = message.target,
+				localElimination = message.mine,
+				localDeath = message.target == game.Players.LocalPlayer.Name,
+			}
 			table.insert(state.feed, 1, row)
 			if #state.feed > 3 then
 				table.remove(state.feed)

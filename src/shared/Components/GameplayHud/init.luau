@@ -76,15 +76,23 @@ local function Game(get: () -> State)
 			return region("Reticle", 0.5, 0.5, 0, 0, W.Reticle())
 		end),
 		Vide.show(function()
-			return get().streak > 0
+			return not get().dead and get().streak > 0
 		end, function()
 			return region("KillStreak", 0.237, 0, 0, 314, W.KillStreak(get))
 		end),
 		region("Abilities", 1, 0.525, -110, 2, W.Abilities(get)),
-		region("Loadout", 1, 1, -208, -167, W.Loadout(get)),
-		region("Controls", 0.5, 1, 7, -116, W.Controls(get)),
 		Vide.show(function()
-			return get().xp
+			return not get().dead
+		end, function()
+			return region("Loadout", 1, 1, -208, -167, W.Loadout(get))
+		end),
+		Vide.show(function()
+			return not get().spectating
+		end, function()
+			return region("Controls", 0.5, 1, 7, -116, W.Controls(get))
+		end),
+		Vide.show(function()
+			return if get().spectating then nil else get().xp
 		end, function(read)
 			return region("Experience", 0.5, 1, 7, -42, W.Experience(read))
 		end),

@@ -1,8 +1,14 @@
 export type Control = { key: string, name: string }
-export type Ability = { key: string, name: string, image: string?, ready: boolean?, count: number? }
+export type Ability = { icon: string?, key: string, name: string, image: string?, ready: boolean?, count: number? }
 export type Slot = { name: string, image: string?, charge: number, selected: boolean }
 export type Marker = { letter: string, label: string, owner: string?, position: Vector2 }
-export type FeedEntry = { attacker: string, target: string, image: string?, localElimination: boolean? }
+export type FeedEntry = {
+	attacker: string,
+	target: string,
+	image: string?,
+	localElimination: boolean?,
+	localDeath: boolean?,
+}
 export type Match = { blue: number, red: number, seconds: number, mode: string, objectives: { [string]: string } }
 export type Progress = { level: number, current: number, target: number }
 export type Capture = { label: string, progress: number }
@@ -13,6 +19,8 @@ export type State = {
 	capture: Capture?,
 	markers: { Marker },
 	reticle: boolean,
+	dead: boolean?,
+	spectating: boolean?,
 	streak: number,
 	streakImage: string?,
 	abilities: { Ability },

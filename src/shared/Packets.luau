@@ -13,4 +13,5 @@ Packets.ArenaShot = Packet("ArenaShot", Packet.Vector3F32, Packet.Vector3F32, Pa
 Packets.ArenaPulse = Packet("ArenaPulse", Packet.Vector3F32, Packet.Vector3F32)
 Packets.ArenaUpdate = Packet("ArenaUpdate", Packet.Any)
 
+Packets.ArenaRespawn = Packet "ArenaRespawn"
 return Packets

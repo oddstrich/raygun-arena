@@ -210,6 +210,9 @@ function Widgets.Abilities(get)
 							return read().image
 						end, 26, 10, 72, 73),
 						T.text(function()
+							return read().icon or ""
+						end, 54, 22, 6, 80, 72, nil, 2),
+						T.text(function()
 							return read().name
 						end, 28, 0, 76, 128, 37, nil, 5.5),
 						T.text(function()
@@ -389,9 +392,23 @@ function Widgets.KillFeed(get)
 				T.image(function()
 					return read().image
 				end, 133, 8, 30, 32),
-				T.text(function()
-					return read().target
-				end, 22, 167, -1, 142, 48, left, 4),
+				T.text(
+					function()
+						return read().target
+					end,
+					22,
+					167,
+					-1,
+					142,
+					48,
+					{
+						TextXAlignment = Enum.TextXAlignment.Left,
+						TextColor3 = function()
+							return if read().localDeath then rgb(243, 223, 87) else T.white
+						end,
+					},
+					4
+				),
 			})
 		end),
 	}

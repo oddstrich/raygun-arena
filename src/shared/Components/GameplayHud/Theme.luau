@@ -89,6 +89,7 @@ local function resolve(color)
 end
 
 function Theme.panel(color, props, border, striped, bottomColor)
+	local spectrum = typeof(color) == "ColorSequence"
 	return create "Frame" {
 		BackgroundColor3 = border or Theme.ink,
 		BorderSizePixel = 0,
@@ -107,12 +108,22 @@ function Theme.panel(color, props, border, striped, bottomColor)
 				BorderSizePixel = 0,
 				create "UICorner" { CornerRadius = UDim.new(0, 3) },
 				create "UIGradient" {
-					Rotation = 90,
-					Color = function()
-						local top = resolve(color)
-						return ColorSequence.new(top, resolve(bottomColor) or top:Lerp(Color3.new(0, 0, 0), 0.28))
-					end,
+					Rotation = if spectrum then 0 else 90,
+					Color = if spectrum
+						then color
+						else function()
+							local top = resolve(color)
+							return ColorSequence.new(top, resolve(bottomColor) or top:Lerp(Color3.new(0, 0, 0), 0.28))
+						end,
 				},
+				if spectrum
+					then create "Frame" {
+						Size = UDim2.fromScale(1, 1),
+						BorderSizePixel = 0,
+						BackgroundColor3 = bottomColor,
+						create "UIGradient" { Rotation = 90, Transparency = NumberSequence.new(0.34, 1) },
+					}
+					else nil,
 				if striped then sheen() else nil,
 			},
 		},

@@ -64,7 +64,16 @@ function Body.drop(a)
 	local velocity = a.momentum or root.AssemblyLinearVelocity
 	local kick = (a.impact or Vector3.zero) * 12 + Vector3.yAxis * 6
 	for _, part in a.model:GetDescendants() do
-		if part:IsA "Motor6D" and part.Part0 and part.Part1 and part.Part0 ~= root and part.Part1 ~= root then
+		if part:IsA "AnimationConstraint" then
+			-- Upgraded avatars already have limb sockets, but no socket at the root.
+			if part.Name == "Root" then
+				local weld = Instance.new "WeldConstraint"
+				weld.Part0 = root
+				weld.Part1 = a.model:FindFirstChild "LowerTorso" or a.model:FindFirstChild "Torso"
+				weld.Parent = root
+			end
+			part.Enabled = false
+		elseif part:IsA "Motor6D" and part.Part0 and part.Part1 and part.Part0 ~= root and part.Part1 ~= root then
 			local left = Instance.new("Attachment", part.Part0)
 			local right = Instance.new("Attachment", part.Part1)
 			left.CFrame = part.C0

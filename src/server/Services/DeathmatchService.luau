@@ -12,6 +12,7 @@ local matches, slots = {}, {}
 local template
 local ROUND = 300
 local RESPAWN = 3
+local timing = require(Storage.Shared.DeathTiming)
 local REWARD = 50
 local names = { "miso_17", "kiwiDash", "volt92", "LimeFizz", "orbitMax", "bomi656", "Juno_x" }
 local colors = { 0x445592, 0x439587, 0xbd5546, 0xe69b41, 0x794baf, 0x454455, 0x65a4be }
@@ -42,6 +43,11 @@ local function die(m, a)
 	end
 	Bot.loss(m, a, os.clock())
 	a.alive = false
+	if a == m.hero then
+		a.model:SetAttribute("SpectateName", a.killer)
+		a.model:SetAttribute("DeathTime", workspace:GetServerTimeNow())
+		a.readyAt = os.clock() + timing.follow + timing.lock
+	end
 	Body.drop(a)
 	a.streak = 0
 	if a ~= m.hero then
@@ -61,6 +67,7 @@ local function spawnActor(m, a, model)
 		return
 	end
 	a.model = model
+	a.killer, a.readyAt = nil, nil
 	a.root = root
 	a.hum = hum
 	a.impact, a.momentum = nil, nil
@@ -104,9 +111,10 @@ local function fire(m, a, eye, direction, muzzle)
 		end
 		v.impact = direction.Unit
 		v.momentum = v.root.AssemblyLinearVelocity
+		v.killer = a.name
 		v.hum:TakeDamage(100)
 		if v.hum.Health > 0 then
-			v.impact, v.momentum = nil, nil
+			v.impact, v.momentum, v.killer = nil, nil, nil
 			return
 		end
 		die(m, v)
@@ -269,7 +277,25 @@ function Service.Start()
 			end
 		end
 	end)
-	Players.RespawnTime = RESPAWN
+	Players.RespawnTime = timing.follow + timing.auto
+	Packets.ArenaRespawn.OnServerEvent:Connect(function(player)
+		local m = matches[player]
+		local hero = m and m.hero
+		if
+			not hero
+			or hero.alive
+			or hero.model ~= player.Character
+			or not hero.readyAt
+			or os.clock() < hero.readyAt
+		then
+			return
+		end
+		hero.readyAt = nil
+		local ok, err = pcall(player.LoadCharacterAsync, player)
+		if not ok then
+			warn(err)
+		end
+	end)
 
 	Packets.ArenaShot.OnServerEvent:Connect(function(player, eye, direction, muzzle)
 		local m = matches[player]
