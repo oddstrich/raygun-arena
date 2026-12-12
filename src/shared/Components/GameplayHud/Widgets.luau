@@ -105,7 +105,11 @@ function Widgets.Scoreboard(get)
 		T.text(function()
 			return get().mode
 		end, 33, 0, 91, 574, 38),
-		points,
+		Vide.show(function()
+			return next(get().objectives) ~= nil
+		end, function()
+			return T.frame { Size = offset(574, 168), points }
+		end),
 	}
 end
 
@@ -145,10 +149,34 @@ function Widgets.Reticle()
 	}
 end
 
+local function pop(read)
+	return create "UIScale" {
+		Vide.action(function(scale)
+			local tween
+			Vide.effect(function()
+				read()
+				if tween then
+					tween:Cancel()
+				end
+				scale.Scale = 0.78
+				tween = game:GetService("TweenService")
+					:Create(scale, TweenInfo.new(0.29, Enum.EasingStyle.Back), { Scale = 1 })
+				tween:Play()
+			end)
+		end),
+	}
+end
+
 function Widgets.KillStreak(get)
 	local brown = rgb(102, 48, 9)
 	return T.frame {
 		Size = offset(180, 169),
+		pop(Vide.derive(function()
+			return get().streak
+		end)),
+		T.text(function()
+			return if get().streakImage then "" else "🔥"
+		end, 105, 27, 0, 126, 140, nil, 2),
 		T.image(function()
 			return get().streakImage
 		end, 27, 0, 126, 140),
@@ -307,6 +335,9 @@ function Widgets.Currency(get)
 		T.panel(green, {
 			Position = offset(0, 12),
 			Size = offset(229, 59),
+			T.text(function()
+				return if get().currencyImage then "" else "💵"
+			end, 52, -3, -4, 79, 65, nil, 2),
 			T.image(function()
 				return get().currencyImage
 			end, -3, -4, 79, 65),
@@ -352,6 +383,9 @@ function Widgets.KillFeed(get)
 					},
 					4
 				),
+				T.text(function()
+					return if read().image then "" else "☠"
+				end, 26, 133, 8, 30, 32, nil, 2),
 				T.image(function()
 					return read().image
 				end, 133, 8, 30, 32),
@@ -366,6 +400,12 @@ end
 function Widgets.Elimination(get)
 	return T.panel(T.slate, {
 		Size = offset(542, 62),
+		pop(Vide.derive(function()
+			return get().target
+		end)),
+		T.text(function()
+			return if get().image then "" else "☠"
+		end, 37, 23, 9, 45, 44, nil, 2),
 		T.image(function()
 			return get().image
 		end, 23, 9, 45, 44),

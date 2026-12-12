@@ -33,6 +33,18 @@ function GameplayAudioController.PlayRaygun()
 	raygunSound:Play()
 end
 
+function GameplayAudioController.PlayDistantRaygun(origin)
+	local source = Instance.new "Attachment"
+	source.Parent = workspace.Terrain
+	source.WorldPosition = origin
+	local sound = makeSound(source, "ArenaPulse", RAYGUN_ASSET, 0.23)
+	sound.RollOffMinDistance = 12
+	sound.RollOffMaxDistance = 125
+	sound.PlaybackSpeed = random:NextNumber(1.03, 1.17)
+	sound:Play()
+	game:GetService("Debris"):AddItem(source, 2)
+end
+
 function GameplayAudioController.PlayFootstep(root)
 	if footstep and footstep.Parent == root then
 		footstep.PlaybackSpeed = random:NextNumber(0.94, 1.08)
